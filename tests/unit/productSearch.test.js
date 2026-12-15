@@ -18,4 +18,12 @@ describe('T3 : recherche de produits (unit)', () => {
     expect(searchProducts(catalogue, {})).to.have.length(3);
     expect(searchProducts(catalogue, { search: '   ' })).to.have.length(3);
   });
+
+  it('filtre les produits par prix minimum et maximum', () => {
+    const ids = (criteria) => searchProducts(catalogue, criteria).map((p) => p.id);
+
+    expect(ids({ maxPrice: 15 })).to.deep.equal([2]);
+    expect(ids({ minPrice: 10, maxPrice: 18 })).to.deep.equal([3]);
+    expect(ids({ search: 'forge', minPrice: 10 })).to.deep.equal([3]);
+  });
 });
