@@ -11,38 +11,92 @@ env:
   JWT_SECRET: ci-test-secret
 
 jobs:
-  build-and-test:
+  build:
+    name: 1. Build
     runs-on: ubuntu-latest
     steps:
-      - name: Get the code
-        uses: actions/checkout@v5
-
-      - name: Install Node 22
-        uses: actions/setup-node@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
-
-      - name: Install backend dependencies
+      - name: Installer les dépendances
         run: npm ci
-
-      - name: Build the frontend
+      - name: Construire le frontend
         run: npm run build
 
-      - name: Start PostgreSQL with SSL
-        run: |
-          docker run -d --name pg -p 5432:5432 \
-            -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=ecommerce \
-            postgres:16 -c ssl=on \
-            -c ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem \
-            -c ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key
-          for i in $(seq 1 30); do
-            docker exec pg pg_isready -h 127.0.0.1 -U postgres && break
-            sleep 2
-          done
+  unit:
+    name: 2. Tests unitaires
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lancer les tests unitaires
+        run: bash .github/scripts/run-if-defined.sh test:unit
 
-      - name: Create the tables
+  integration:
+    name: 3. Tests d'intégration
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Démarrer PostgreSQL avec SSL
+        run: bash .github/scripts/start-postgres.sh
+      - name: Créer les tables
         run: npm run db:schema
-
-      - name: Run the original smoke tests
+      - name: Tests smoke d'origine (hors de notre travail)
         run: npm test
+      - name: Nos tests d'intégration
+        run: bash .github/scripts/run-if-defined.sh test:integration
+
+  ui-api:
+    name: 4. Tests UI et API
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Démarrer PostgreSQL avec SSL
+        run: bash .github/scripts/start-postgres.sh
+      - name: Créer les tables
+        run: npm run db:schema
+      - name: Tests API
+        run: bash .github/scripts/run-if-defined.sh test:api
+      - name: Tests UI
+        run: bash .github/scripts/run-if-defined.sh test:ui
+
+  report:
+    name: 5. Rapport
+    needs: [build, unit, integration, ui-api]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Résumé des résultats
+        run: |
+          {
+            echo "## Résultats du pipeline"
+            echo ""
+            echo "| Étape | Résultat |"
+            echo "| --- | --- |"
+            echo "| 1. Build | ${{ needs.build.result }} |"
+            echo "| 2. Tests unitaires | ${{ needs.unit.result }} |"
+            echo "| 3. Tests d'intégration | ${{ needs.integration.result }} |"
+            echo "| 4. Tests UI et API | ${{ needs.ui-api.result }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Échouer si une étape a échoué
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
