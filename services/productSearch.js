@@ -5,12 +5,23 @@ const normalize = (text) => text.toLowerCase();
 
 const searchProducts = (products, criteria) => {
   const searchedText = normalize((criteria.search || '').trim());
+  const minPrice = criteria.minPrice === undefined ? null : Number(criteria.minPrice);
+  const maxPrice = criteria.maxPrice === undefined ? null : Number(criteria.maxPrice);
 
-  if (searchedText === '') {
-    return products;
-  }
+  return products.filter((product) => {
+    const price = Number(product.price);
 
-  return products.filter((product) => normalize(product.name).includes(searchedText));
+    if (searchedText !== '' && !normalize(product.name).includes(searchedText)) {
+      return false;
+    }
+    if (minPrice !== null && price < minPrice) {
+      return false;
+    }
+    if (maxPrice !== null && price > maxPrice) {
+      return false;
+    }
+    return true;
+  });
 };
 
 module.exports = { searchProducts };
