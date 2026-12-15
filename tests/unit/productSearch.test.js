@@ -13,4 +13,9 @@ describe('T3 : recherche de produits (unit)', () => {
 
     expect(result.map((p) => p.id)).to.deep.equal([3]);
   });
+
+  it('renvoie tout le catalogue quand aucun texte n\'est cherché', () => {
+    expect(searchProducts(catalogue, {})).to.have.length(3);
+    expect(searchProducts(catalogue, { search: '   ' })).to.have.length(3);
+  });
 });
