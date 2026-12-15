@@ -45,14 +45,14 @@ jobs:
           node .github/scripts/coverage-summary.js
       - name: Publier le rapport de couverture
         if: always() && hashFiles('coverage/lcov.info') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: couverture-unitaire
           path: coverage/
           retention-days: 30
       - name: Garder les résultats pour le tableau de bord
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: allure-results-unit
           path: allure-results/
@@ -80,7 +80,7 @@ jobs:
         run: bash .github/scripts/run-if-defined.sh test:integration
       - name: Garder les résultats pour le tableau de bord
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: allure-results-integration
           path: allure-results/
@@ -108,7 +108,7 @@ jobs:
         run: bash .github/scripts/run-if-defined.sh test:ui
       - name: Garder les résultats pour le tableau de bord
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: allure-results-ui-api
           path: allure-results/
@@ -136,7 +136,7 @@ jobs:
             echo "| 4. Tests UI et API | ${{ needs.ui-api.result }} |"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Récupérer les résultats des tests
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         continue-on-error: true
         with:
           pattern: allure-results-*
@@ -163,7 +163,7 @@ jobs:
           EOF
           npx --yes allure-commandline@2.46.2 generate allure-results -o allure-report --clean
       - name: Garder le tableau de bord en artefact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: tableau-de-bord
           path: allure-report/
