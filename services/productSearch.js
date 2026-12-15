@@ -4,7 +4,11 @@
 const normalize = (text) => text.toLowerCase();
 
 const searchProducts = (products, criteria) => {
-  const searchedText = normalize(criteria.search);
+  const searchedText = normalize((criteria.search || '').trim());
+
+  if (searchedText === '') {
+    return products;
+  }
 
   return products.filter((product) => normalize(product.name).includes(searchedText));
 };
