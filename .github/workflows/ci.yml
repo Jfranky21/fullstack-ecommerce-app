@@ -36,8 +36,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Lancer les tests unitaires
-        run: bash .github/scripts/run-if-defined.sh test:unit
+      - name: Lancer les tests unitaires avec couverture
+        run: bash .github/scripts/run-if-defined.sh coverage
+      - name: Ajouter la couverture au résumé
+        if: always() && hashFiles('coverage/lcov.info') != ''
+        run: |
+          npx c8 report --reporter=json-summary
+          node .github/scripts/coverage-summary.js
+      - name: Publier le rapport de couverture
+        if: always() && hashFiles('coverage/lcov.info') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: couverture-unitaire
+          path: coverage/
+          retention-days: 30
 
   integration:
     name: 3. Tests d'intégration
