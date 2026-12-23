@@ -104,8 +104,21 @@ jobs:
         run: npm run db:schema
       - name: Tests API
         run: bash .github/scripts/run-if-defined.sh test:api
+      - name: Construire le frontend pour les tests UI
+        if: hashFiles('playwright.config.js') != ''
+        run: npm run build
+      - name: Installer le navigateur des tests UI
+        if: hashFiles('playwright.config.js') != ''
+        run: npx playwright install --with-deps chromium
       - name: Tests UI
         run: bash .github/scripts/run-if-defined.sh test:ui
+      - name: Garder les traces des tests UI en échec
+        if: failure() && hashFiles('test-results/**') != ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: traces-tests-ui
+          path: test-results/
+          retention-days: 7
       - name: Garder les résultats pour le tableau de bord
         if: always()
         uses: actions/upload-artifact@v6
