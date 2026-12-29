@@ -75,3 +75,6 @@ temp/
 
 # Render / deployment local files
 .render/
+# Allure (tableau de bord)
+allure-results/
+allure-report/

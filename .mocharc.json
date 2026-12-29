@@ -1,0 +1,4 @@
+{
+  "reporter": "allure-mocha",
+  "reporter-option": ["resultsDir=allure-results", "extraReporters=spec"]
+}

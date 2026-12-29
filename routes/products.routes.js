@@ -1,6 +1,7 @@
 const express = require('express');
 const productModel = require('../models/productModel');
 const authMiddleware = require('../middleware/authMiddleware');
+const { searchProducts } = require('../services/productSearch');
 
 const router = express.Router();
 
@@ -9,7 +10,7 @@ router.get('/', async (req, res) => {
     const products = await productModel.getAllProducts();
 
     res.status(200).json({
-      products: products
+      products: searchProducts(products, req.query)
     });
   } catch (err) {
     res.status(500).json({
