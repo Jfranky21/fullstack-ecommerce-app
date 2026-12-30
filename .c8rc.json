@@ -1,6 +1,6 @@
 {
   "all": true,
-  "include": ["models/**", "middleware/**", "routes/**", "db/**"],
+  "include": ["models/**", "middleware/**", "routes/**", "services/**", "db/**"],
   "reporter": ["text", "html", "lcov"],
   "report-dir": "coverage"
 }
