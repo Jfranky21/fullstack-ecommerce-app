@@ -114,6 +114,26 @@ router.put(
     }
 
     try {
+      const product = await productModel.getProductById(productId);
+
+      if (!product) {
+        return res.status(404).json({
+          message: 'Product not found'
+        });
+      }
+
+      // La nouvelle quantité remplace l'ancienne : on ne compte pas ce qui est déjà dans le panier.
+      const enoughStock = hasEnoughStock({
+        requested: Number(quantity),
+        available: Number(product.inventory_quantity)
+      });
+
+      if (!enoughStock) {
+        return res.status(409).json({
+          message: `Not enough inventory for ${product.name}`
+        });
+      }
+
       const updatedItem = await cartModel.updateCartItem({
         userId: userId,
         productId: productId,

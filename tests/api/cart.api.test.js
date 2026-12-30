@@ -111,6 +111,7 @@ describe('API /cart', () => {
     });
 
     it("renvoie 404 si l'article n'est pas dans le panier", async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 99, name: 'Stylo', inventory_quantity: 10 });
       sinon.stub(cartModel, 'updateCartItem').resolves(undefined);
 
       const res = await api().put('/cart/7/items/99').set(authHeader()).send({ quantity: 1 });
@@ -119,8 +120,20 @@ describe('API /cart', () => {
       expect(res.body.message).to.equal('Cart item not found');
     });
 
+    it("renvoie 404 si le produit n'existe pas, sans modifier le panier", async () => {
+      sinon.stub(productModel, 'getProductById').resolves(undefined);
+      const updateItem = sinon.stub(cartModel, 'updateCartItem');
+
+      const res = await api().put('/cart/7/items/999').set(authHeader()).send({ quantity: 1 });
+
+      expect(res.status).to.equal(404);
+      expect(res.body.message).to.equal('Product not found');
+      expect(updateItem.called).to.be.false;
+    });
+
     it('renvoie 200 et la nouvelle quantité', async () => {
       const updated = { ...ITEM, quantity: 4 };
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 5 });
       const updateItem = sinon.stub(cartModel, 'updateCartItem').resolves(updated);
 
       const res = await api().put('/cart/7/items/3').set(authHeader()).send({ quantity: 4 });
