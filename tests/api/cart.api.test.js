@@ -212,4 +212,37 @@ describe('API /cart', () => {
       expect(addItem.calledOnce).to.be.true;
     });
   });
+
+  describe('T2 : stock lors de la modification (PUT /cart/:userId/items/:productId)', () => {
+    it('renvoie 409 si la nouvelle quantité dépasse le stock, sans modifier le panier', async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 2 });
+      const updateItem = sinon.stub(cartModel, 'updateCartItem');
+
+      const res = await api().put('/cart/7/items/3').set(authHeader()).send({ quantity: 5 });
+
+      expect(res.status).to.equal(409);
+      expect(res.body.message).to.equal('Not enough inventory for Mug');
+      expect(updateItem.called).to.be.false;
+    });
+
+    it('accepte une nouvelle quantité égale au stock', async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 4 });
+      sinon.stub(cartModel, 'updateCartItem').resolves({ ...ITEM, quantity: 4 });
+
+      const res = await api().put('/cart/7/items/3').set(authHeader()).send({ quantity: 4 });
+
+      expect(res.status).to.equal(200);
+    });
+
+    it("remplace la quantité : elle ne s'ajoute pas à celle déjà dans le panier", async () => {
+      // 2 dans le panier, nouvelle quantité 3, stock de 3 : la quantité finale est 3, donc acceptée.
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 3 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({ cart: { id: 10 }, items: [{ product_id: 3, quantity: 2 }] });
+      sinon.stub(cartModel, 'updateCartItem').resolves({ ...ITEM, quantity: 3 });
+
+      const res = await api().put('/cart/7/items/3').set(authHeader()).send({ quantity: 3 });
+
+      expect(res.status).to.equal(200);
+    });
+  });
 });

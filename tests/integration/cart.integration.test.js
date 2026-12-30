@@ -103,4 +103,13 @@ describe('Intégration : panier', () => {
     expect(res.status).to.equal(409);
     expect(await cartItemsOf(user.id)).to.deep.equal([{ product_id: mug.id, quantity: 3 }]);
   });
+
+  it('T2 : refuse de modifier la quantité au-dessus du stock', async () => {
+    await addToCart(user, mug.id, 2);
+
+    const res = await api().put(`/cart/${user.id}/items/${mug.id}`).set(user.auth).send({ quantity: 6 }); // stock de 5
+
+    expect(res.status).to.equal(409);
+    expect(await cartItemsOf(user.id)).to.deep.equal([{ product_id: mug.id, quantity: 2 }]);
+  });
 });
