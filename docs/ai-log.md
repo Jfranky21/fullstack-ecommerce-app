@@ -15,3 +15,5 @@ Parties créées ou écrites par une IA, avec leur pourcentage (consigne, sectio
 | 21/12 | EK | Claude | Tests d'API de toutes les routes avec Supertest (86 tests) | 80 % | Relecture, exécution, commits, PR |
 | 22/12 | EK | Claude | Rédaction des Issues de défauts | 10 % | Relecture, demande de reformulation, création des Issues et des labels dans GitHub |
 | 23/12 | EK | Claude | Tests d'intégration sur une vraie base PostgreSQL (24 tests) | 80 % | Mise en place de Docker et de la base locale, exécution, commits, PR |
+| 30/12 | EK | Claude | Feature T2 en TDD (code et tests, 4 cycles) | 80 % | Commit de chaque étape RED, GREEN et REFACTOR, PR #39 |
+| 30/12 | EK | Claude | Fiche TDD de T2 | 80 % | Relecture, commit |
