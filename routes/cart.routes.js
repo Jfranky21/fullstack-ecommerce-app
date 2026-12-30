@@ -2,7 +2,7 @@ const express = require('express');
 const cartModel = require('../models/cartModel');
 const productModel = require('../models/productModel');
 const authMiddleware = require('../middleware/authMiddleware');
-const { hasEnoughStock } = require('../services/stockCheck');
+const { hasEnoughStock, quantityInCart, notEnoughStockMessage } = require('../services/stockCheck');
 
 const router = express.Router();
 
@@ -59,18 +59,15 @@ router.post(
       }
 
       const cart = await cartModel.getCartByUserId(userId);
-      const itemInCart = cart.items.find((item) => Number(item.product_id) === Number(productId));
 
       const enoughStock = hasEnoughStock({
-        requested: Number(quantity),
-        alreadyInCart: itemInCart ? Number(itemInCart.quantity) : 0,
-        available: Number(product.inventory_quantity)
+        requested: quantity,
+        alreadyInCart: quantityInCart(cart.items, productId),
+        available: product.inventory_quantity
       });
 
       if (!enoughStock) {
-        return res.status(409).json({
-          message: `Not enough inventory for ${product.name}`
-        });
+        return res.status(409).json({ message: notEnoughStockMessage(product) });
       }
 
       const cartItem = await cartModel.addItemToCart({
@@ -124,14 +121,12 @@ router.put(
 
       // La nouvelle quantité remplace l'ancienne : on ne compte pas ce qui est déjà dans le panier.
       const enoughStock = hasEnoughStock({
-        requested: Number(quantity),
-        available: Number(product.inventory_quantity)
+        requested: quantity,
+        available: product.inventory_quantity
       });
 
       if (!enoughStock) {
-        return res.status(409).json({
-          message: `Not enough inventory for ${product.name}`
-        });
+        return res.status(409).json({ message: notEnoughStockMessage(product) });
       }
 
       const updatedItem = await cartModel.updateCartItem({
