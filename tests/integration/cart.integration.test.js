@@ -86,4 +86,30 @@ describe('Intégration : panier', () => {
     const product = await db.query('SELECT id FROM products WHERE id = $1', [mug.id]);
     expect(product.rows).to.have.length(1);
   });
+
+  it('T2 : refuse d\'ajouter au panier plus que le stock disponible', async () => {
+    const res = await addToCart(user, mug.id, 6); // stock de 5
+
+    expect(res.status).to.equal(409);
+    expect(res.body.message).to.equal('Not enough inventory for Mug');
+    expect(await cartItemsOf(user.id)).to.deep.equal([]);
+  });
+
+  it('T2 : refuse un deuxième ajout qui ferait dépasser le stock', async () => {
+    await addToCart(user, mug.id, 3);
+
+    const res = await addToCart(user, mug.id, 3); // 3 + 3 = 6, stock de 5
+
+    expect(res.status).to.equal(409);
+    expect(await cartItemsOf(user.id)).to.deep.equal([{ product_id: mug.id, quantity: 3 }]);
+  });
+
+  it('T2 : refuse de modifier la quantité au-dessus du stock', async () => {
+    await addToCart(user, mug.id, 2);
+
+    const res = await api().put(`/cart/${user.id}/items/${mug.id}`).set(user.auth).send({ quantity: 6 }); // stock de 5
+
+    expect(res.status).to.equal(409);
+    expect(await cartItemsOf(user.id)).to.deep.equal([{ product_id: mug.id, quantity: 2 }]);
+  });
 });

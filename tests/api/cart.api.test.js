@@ -85,6 +85,7 @@ describe('API /cart', () => {
 
     it("renvoie 201 et ajoute l'article", async () => {
       sinon.stub(productModel, 'getProductById').resolves({ id: 3, inventory_quantity: 5 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({ cart: { id: 10 }, items: [] });
       const addItem = sinon.stub(cartModel, 'addItemToCart').resolves(ITEM);
 
       const res = await api().post('/cart/7/items').set(authHeader()).send({ productId: 3, quantity: 2 });
@@ -110,6 +111,7 @@ describe('API /cart', () => {
     });
 
     it("renvoie 404 si l'article n'est pas dans le panier", async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 99, name: 'Stylo', inventory_quantity: 10 });
       sinon.stub(cartModel, 'updateCartItem').resolves(undefined);
 
       const res = await api().put('/cart/7/items/99').set(authHeader()).send({ quantity: 1 });
@@ -118,8 +120,20 @@ describe('API /cart', () => {
       expect(res.body.message).to.equal('Cart item not found');
     });
 
+    it("renvoie 404 si le produit n'existe pas, sans modifier le panier", async () => {
+      sinon.stub(productModel, 'getProductById').resolves(undefined);
+      const updateItem = sinon.stub(cartModel, 'updateCartItem');
+
+      const res = await api().put('/cart/7/items/999').set(authHeader()).send({ quantity: 1 });
+
+      expect(res.status).to.equal(404);
+      expect(res.body.message).to.equal('Product not found');
+      expect(updateItem.called).to.be.false;
+    });
+
     it('renvoie 200 et la nouvelle quantité', async () => {
       const updated = { ...ITEM, quantity: 4 };
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 5 });
       const updateItem = sinon.stub(cartModel, 'updateCartItem').resolves(updated);
 
       const res = await api().put('/cart/7/items/3').set(authHeader()).send({ quantity: 4 });
@@ -167,6 +181,81 @@ describe('API /cart', () => {
 
       expect(res.status).to.equal(403);
       expect(clearCart.called).to.be.false;
+    });
+  });
+
+  describe("T2 : stock lors de l'ajout (POST /cart/:userId/items)", () => {
+    it("renvoie 409 si la quantité demandée dépasse le stock, sans rien ajouter", async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 2 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({ cart: { id: 10 }, items: [] });
+      const addItem = sinon.stub(cartModel, 'addItemToCart');
+
+      const res = await api().post('/cart/7/items').set(authHeader()).send({ productId: 3, quantity: 50 });
+
+      expect(res.status).to.equal(409);
+      expect(res.body.message).to.equal('Not enough inventory for Mug');
+      expect(addItem.called).to.be.false;
+    });
+
+    it('renvoie 409 si la quantité, ajoutée à celle déjà dans le panier, dépasse le stock', async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 3 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({
+        cart: { id: 10 },
+        items: [{ product_id: 3, quantity: 2 }]
+      });
+      const addItem = sinon.stub(cartModel, 'addItemToCart');
+
+      const res = await api().post('/cart/7/items').set(authHeader()).send({ productId: 3, quantity: 2 });
+
+      expect(res.status).to.equal(409);
+      expect(addItem.called).to.be.false;
+    });
+
+    it('accepte un ajout qui, cumulé avec le panier, reste dans le stock', async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 3 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({
+        cart: { id: 10 },
+        items: [{ product_id: 3, quantity: 1 }]
+      });
+      const addItem = sinon.stub(cartModel, 'addItemToCart').resolves({ id: 1, product_id: 3, quantity: 3 });
+
+      const res = await api().post('/cart/7/items').set(authHeader()).send({ productId: 3, quantity: 2 });
+
+      expect(res.status).to.equal(201);
+      expect(addItem.calledOnce).to.be.true;
+    });
+  });
+
+  describe('T2 : stock lors de la modification (PUT /cart/:userId/items/:productId)', () => {
+    it('renvoie 409 si la nouvelle quantité dépasse le stock, sans modifier le panier', async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 2 });
+      const updateItem = sinon.stub(cartModel, 'updateCartItem');
+
+      const res = await api().put('/cart/7/items/3').set(authHeader()).send({ quantity: 5 });
+
+      expect(res.status).to.equal(409);
+      expect(res.body.message).to.equal('Not enough inventory for Mug');
+      expect(updateItem.called).to.be.false;
+    });
+
+    it('accepte une nouvelle quantité égale au stock', async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 4 });
+      sinon.stub(cartModel, 'updateCartItem').resolves({ ...ITEM, quantity: 4 });
+
+      const res = await api().put('/cart/7/items/3').set(authHeader()).send({ quantity: 4 });
+
+      expect(res.status).to.equal(200);
+    });
+
+    it("remplace la quantité : elle ne s'ajoute pas à celle déjà dans le panier", async () => {
+      // 2 dans le panier, nouvelle quantité 3, stock de 3 : la quantité finale est 3, donc acceptée.
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 3 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({ cart: { id: 10 }, items: [{ product_id: 3, quantity: 2 }] });
+      sinon.stub(cartModel, 'updateCartItem').resolves({ ...ITEM, quantity: 3 });
+
+      const res = await api().put('/cart/7/items/3').set(authHeader()).send({ quantity: 3 });
+
+      expect(res.status).to.equal(200);
     });
   });
 });

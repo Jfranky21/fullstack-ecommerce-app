@@ -47,9 +47,10 @@ describe('Intégration : commandes', () => {
   });
 
   it("refuse la commande si le stock est insuffisant et ne modifie rien en base", async () => {
-    // Le panier ne vérifie pas le stock (défaut connu) : on peut y mettre 3 tee-shirts pour un stock de 1.
     await addToCart(user, mug.id, 1);
-    await addToCart(user, tee.id, 3);
+    await addToCart(user, tee.id, 1);
+    // Le stock baisse entre l'ajout au panier et la commande (ex. un autre client a acheté le dernier).
+    await db.query('UPDATE products SET inventory_quantity = 0 WHERE id = $1', [tee.id]);
 
     const res = await api().post(`/orders/${user.id}`).set(user.auth);
 
@@ -57,7 +58,7 @@ describe('Intégration : commandes', () => {
     expect(res.body.message).to.equal('Not enough inventory for Tee-shirt');
     expect(await count('orders')).to.equal(0);
     expect(await stockOf(mug.id)).to.equal(5);
-    expect(await stockOf(tee.id)).to.equal(1);
+    expect(await stockOf(tee.id)).to.equal(0);
     expect(await cartItemsOf(user.id)).to.have.length(2);
   });
 

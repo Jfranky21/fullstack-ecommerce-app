@@ -2,6 +2,7 @@ const express = require('express');
 const cartModel = require('../models/cartModel');
 const productModel = require('../models/productModel');
 const authMiddleware = require('../middleware/authMiddleware');
+const { hasEnoughStock, quantityInCart, notEnoughStockMessage } = require('../services/stockCheck');
 
 const router = express.Router();
 
@@ -57,6 +58,18 @@ router.post(
         });
       }
 
+      const cart = await cartModel.getCartByUserId(userId);
+
+      const enoughStock = hasEnoughStock({
+        requested: quantity,
+        alreadyInCart: quantityInCart(cart.items, productId),
+        available: product.inventory_quantity
+      });
+
+      if (!enoughStock) {
+        return res.status(409).json({ message: notEnoughStockMessage(product) });
+      }
+
       const cartItem = await cartModel.addItemToCart({
         userId: userId,
         productId: productId,
@@ -98,6 +111,24 @@ router.put(
     }
 
     try {
+      const product = await productModel.getProductById(productId);
+
+      if (!product) {
+        return res.status(404).json({
+          message: 'Product not found'
+        });
+      }
+
+      // La nouvelle quantité remplace l'ancienne : on ne compte pas ce qui est déjà dans le panier.
+      const enoughStock = hasEnoughStock({
+        requested: quantity,
+        available: product.inventory_quantity
+      });
+
+      if (!enoughStock) {
+        return res.status(409).json({ message: notEnoughStockMessage(product) });
+      }
+
       const updatedItem = await cartModel.updateCartItem({
         userId: userId,
         productId: productId,
