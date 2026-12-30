@@ -85,6 +85,7 @@ describe('API /cart', () => {
 
     it("renvoie 201 et ajoute l'article", async () => {
       sinon.stub(productModel, 'getProductById').resolves({ id: 3, inventory_quantity: 5 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({ cart: { id: 10 }, items: [] });
       const addItem = sinon.stub(cartModel, 'addItemToCart').resolves(ITEM);
 
       const res = await api().post('/cart/7/items').set(authHeader()).send({ productId: 3, quantity: 2 });

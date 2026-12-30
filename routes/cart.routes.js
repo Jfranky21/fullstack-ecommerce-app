@@ -2,6 +2,7 @@ const express = require('express');
 const cartModel = require('../models/cartModel');
 const productModel = require('../models/productModel');
 const authMiddleware = require('../middleware/authMiddleware');
+const { hasEnoughStock } = require('../services/stockCheck');
 
 const router = express.Router();
 
@@ -54,6 +55,21 @@ router.post(
       if (!product) {
         return res.status(404).json({
           message: 'Product not found'
+        });
+      }
+
+      const cart = await cartModel.getCartByUserId(userId);
+      const itemInCart = cart.items.find((item) => Number(item.product_id) === Number(productId));
+
+      const enoughStock = hasEnoughStock({
+        requested: Number(quantity),
+        alreadyInCart: itemInCart ? Number(itemInCart.quantity) : 0,
+        available: Number(product.inventory_quantity)
+      });
+
+      if (!enoughStock) {
+        return res.status(409).json({
+          message: `Not enough inventory for ${product.name}`
         });
       }
 
