@@ -169,4 +169,46 @@ describe('API /cart', () => {
       expect(clearCart.called).to.be.false;
     });
   });
+
+  describe("T2 : stock lors de l'ajout (POST /cart/:userId/items)", () => {
+    it("renvoie 409 si la quantité demandée dépasse le stock, sans rien ajouter", async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 2 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({ cart: { id: 10 }, items: [] });
+      const addItem = sinon.stub(cartModel, 'addItemToCart');
+
+      const res = await api().post('/cart/7/items').set(authHeader()).send({ productId: 3, quantity: 50 });
+
+      expect(res.status).to.equal(409);
+      expect(res.body.message).to.equal('Not enough inventory for Mug');
+      expect(addItem.called).to.be.false;
+    });
+
+    it('renvoie 409 si la quantité, ajoutée à celle déjà dans le panier, dépasse le stock', async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 3 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({
+        cart: { id: 10 },
+        items: [{ product_id: 3, quantity: 2 }]
+      });
+      const addItem = sinon.stub(cartModel, 'addItemToCart');
+
+      const res = await api().post('/cart/7/items').set(authHeader()).send({ productId: 3, quantity: 2 });
+
+      expect(res.status).to.equal(409);
+      expect(addItem.called).to.be.false;
+    });
+
+    it('accepte un ajout qui, cumulé avec le panier, reste dans le stock', async () => {
+      sinon.stub(productModel, 'getProductById').resolves({ id: 3, name: 'Mug', inventory_quantity: 3 });
+      sinon.stub(cartModel, 'getCartByUserId').resolves({
+        cart: { id: 10 },
+        items: [{ product_id: 3, quantity: 1 }]
+      });
+      const addItem = sinon.stub(cartModel, 'addItemToCart').resolves({ id: 1, product_id: 3, quantity: 3 });
+
+      const res = await api().post('/cart/7/items').set(authHeader()).send({ productId: 3, quantity: 2 });
+
+      expect(res.status).to.equal(201);
+      expect(addItem.calledOnce).to.be.true;
+    });
+  });
 });
